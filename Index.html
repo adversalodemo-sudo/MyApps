@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Price Tag Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&family=Yellowtail&family=Pacifico&family=Dancing+Script:wght@700&family=Great+Vibes&family=Satisfy&family=Kaushan+Script&family=Sacramento&family=Lobster&family=UnifrakturCook:wght@700&family=Orbitron:wght@700&family=Playfair+Display:ital,wght@1,800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f4f4f2;--tx:#1d1d1f;--cd:#fff;--bd:#d6d6d2;--ac:#e8a617;--mu:#6b6b70;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#18181a;--tx:#f0f0f0;--cd:#26262a;--bd:#3d3d42;--mu:#a0a0a6}}
+:root[data-theme="dark"]{--bg:#18181a;--tx:#f0f0f0;--cd:#26262a;--bd:#3d3d42;--mu:#a0a0a6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.top{display:flex;gap:6px;padding:8px;align-items:center}
+.top h1{font-size:16px;margin:0;flex:1}
+.tabs{display:flex;gap:4px;padding:0 8px 8px}
+.tabs button{flex:1}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+button{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-height:38px}
+button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#222;font-weight:700}
+input,textarea{background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:7px 8px;width:100%}
+input:disabled,textarea:disabled{opacity:.55;background:var(--bg)}
+.panel{display:none;padding:0 8px 24px}.panel.show{display:block}
+.row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap;align-items:center}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:8px;margin:8px 0}
+.card.off{opacity:.6}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fl{display:flex;gap:4px}.fl button{padding:0 8px;min-height:34px}
+.mu{color:var(--mu);font-size:13px}
+.nudge{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:10px 0}
+.nudge button{min-height:48px;font-size:20px}
+.nudge .v{display:flex;align-items:center;justify-content:center;font-size:12px;text-align:center}
+.wrap{overflow:hidden;margin-bottom:8px}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:20px;display:none;z-index:9}
+.sheet{width:210mm;height:297mm;background:#fff;display:grid;grid-template-columns:repeat(3,70mm);grid-template-rows:repeat(7,38mm);align-content:start;margin:0 auto 10px;box-shadow:0 1px 8px #0004}
+.tag{width:70mm;height:38mm;position:relative;background:#fff;overflow:hidden;font-family:Montserrat,Arial,sans-serif;color:#2b2b33;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.tag::after{content:"";position:absolute;inset:0;border:.1mm solid #bbb;pointer-events:none}
+.hd{position:absolute;left:0;top:0;right:0;height:11.8mm;background:#f0b323}
+.logo{position:absolute;left:3mm;top:1.2mm;line-height:.86}
+.logo b{display:block;font-weight:900;font-size:10pt;color:#2b2b33}
+.logo i{display:block;font-style:normal;font-weight:800;font-size:5.5pt;color:#d9363e;margin-top:.2mm}
+.f{position:absolute;white-space:nowrap}
+.brand{right:3.5mm;top:1.5mm;font-family:Yellowtail,"Brush Script MT",cursive;line-height:1.1}
+.brandimg{position:absolute;right:3.5mm;top:1.5mm;max-width:40mm;object-fit:contain}
+.desc{left:2.5mm;top:13.2mm;width:65mm;white-space:pre-line;font-weight:800;text-transform:uppercase;line-height:1.1}
+.bc{left:3.5mm;bottom:2.2mm;font-weight:800}
+.pbox{position:absolute;right:2mm;bottom:2.4mm;width:auto;min-width:20mm;max-width:66mm;height:auto;padding:2.2mm 3.5mm;border:.35mm solid #2b2b33;border-radius:2mm;display:flex;align-items:center;justify-content:center}
+.pbox span{font-weight:800;white-space:nowrap;line-height:1.1}
+@page{size:A4;margin:0}
+@media print{
+ :root{padding:0}body{background:#fff}
+ .top,.tabs,.panel{display:none!important}
+ .panel.pv{display:block!important;padding:0}
+ .pv>*:not(#pages){display:none!important}
+ .sheet{zoom:1!important;box-shadow:none;margin:0;break-after:page}
+}
+</style></head><body>
+<div class="top"><h1>Price Tag Maker · A4 3×7</h1><button id="save" class="pri">Save</button></div>
+<div class="tabs"><button data-t="it" class="on">Items</button><button data-t="ds">Design</button><button data-t="pv">Preview</button></div>
+
+<div class="panel show" id="p-it">
+ <div class="row"><button class="pri" id="imp">Import Excel</button><input type="file" id="file" accept=".xlsx,.xls,.csv" hidden><button id="add">+ Add</button><button id="clr">Clear all</button></div>
+ <div class="mu">Columns: A description · B barcode · D SRP (price) · F brand (optional). A header row is skipped.</div>
+ <input id="q" type="search" placeholder="Search description, barcode, price, brand…" style="margin-top:8px">
+ <div class="row"><button id="all">Check shown</button><button id="none">Uncheck shown</button><span class="mu" id="cnt"></span></div>
+ <div class="row"><span class="mu">Lock all:</span><button data-la="barcode">Barcode</button><button data-la="desc">Desc</button><button data-la="price">Price</button><button data-la="brand">Brand</button></div>
+ <div id="list"></div>
+</div>
+
+<div class="panel" id="p-ds">
+ <div class="wrap"><div id="live"></div></div>
+ <div class="row" id="seg"></div>
+ <div class="card">
+  <div class="g">
+   <div><div class="mu">Font size (pt)</div><div class="fl"><button id="pm">−</button><input id="pt" type="number" step="0.5" min="3" max="60"><button id="pp">+</button></div></div>
+   <div><div class="mu">Font color</div><input id="col" type="color" style="height:38px;padding:2px"></div>
+  </div>
+  <div id="fontrow" style="margin-top:8px"><div class="mu">Brand font design (12 styles)</div><select id="bfont" style="width:100%;height:40px;font-size:17px;border-radius:8px;border:1px solid var(--bd);background:var(--cd);padding:0 8px"></select></div>
+  <div id="imgrow" style="margin-top:8px"><div class="mu">Brand image (upload/capture per item in the Items tab)</div><label class="row"><input type="checkbox" id="imgon" style="width:22px;height:22px"> Brand image on (off = brand text)</label><div class="g"><div><div class="mu">Width (mm)</div><input id="iw" type="number" step="0.1" min="1" placeholder="auto"></div><div><div class="mu">Height (mm)</div><input id="ih" type="number" step="0.1" min="1" placeholder="auto"></div></div><div class="row"><button id="irs">Reset image size</button></div></div>
+  <div id="boxrow" style="margin-top:8px"><div class="mu">Price box line color (box size auto-fits the price)</div><input id="bcol" type="color" style="height:38px;padding:2px"></div>
+  <div class="nudge">
+   <span></span><button data-n="0,-.1">↑</button><span></span>
+   <button data-n="-.1,0">←</button><div class="v" id="pos"></div><button data-n=".1,0">→</button>
+   <span></span><button data-n="0,.1">↓</button><span></span>
+  </div>
+  <div class="mu" style="text-align:center">Each tap moves 0.1 mm</div>
+  <div class="row"><button id="rst">Reset this field</button></div>
+ </div>
+</div>
+
+<div class="panel pv" id="p-pv">
+ <div class="mu" id="pgi" style="margin:4px 0 8px"></div>
+ <div class="mu" style="margin-bottom:8px">To print or save a PDF, use the artifact's Export → PDF (A4, no margins).</div>
+ <div id="pages"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const FONTS=[['Yellowtail','cursive'],['Pacifico','cursive'],['Dancing Script','cursive'],['Great Vibes','cursive'],['Satisfy','cursive'],['Kaushan Script','cursive'],['Sacramento','cursive'],['Lobster','cursive'],['Playfair Display','serif'],['Montserrat','sans-serif'],['UnifrakturCook','serif'],['Orbitron','sans-serif']];
+const bf=()=>{const f=FONTS[S.brand.font]||FONTS[0];return `'${f[0]}',${f[1]}`};
+const TC={};
+function brandEl(it){const b=S.brand;if(it.img&&b.imgOn!==false){const src=(it.tr&&TC[it.id])||it.img,h=b.ih||(b.pt*.5).toFixed(2);return `<img class="f brandimg" src="${src}" style="height:${h}mm;${b.iw?`width:${b.iw}mm;max-width:none;object-fit:fill;`:''}transform:translate(${b.dx}mm,${b.dy}mm)">`}
+return `<span class="f brand" style="${st('brand')};font-family:${bf()};${S.brand.font==8?'font-style:italic;font-weight:800':S.brand.font==9?'font-weight:800':''}">${esc(it.brand)}</span>`}
+const imgRow=it=>{const dis=it.lock.brand?'disabled':'';return `<div class="row" style="margin:6px 0 0">${it.img?`<img src="${(it.tr&&TC[it.id])||it.img}" style="height:34px;max-width:70px;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/10px 10px">`:''}<button data-up="${it.id}" ${dis}>📁 Brand image</button><button data-cam="${it.id}" ${dis}>📷 Capture</button>${it.img?`<label class="mu"><input type="checkbox" data-tr="${it.id}" ${it.tr?'checked':''} ${dis} style="width:20px;height:20px;vertical-align:middle"> Transparent bg</label><button data-rm="${it.id}" ${dis}>✕</button>`:''}</div>`};
+function pick(id,cam){const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.onchange=()=>{const f=i.files[0];if(f)loadImg(id,f)};i.click()}
+function loadImg(id,f){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const rot=im.height>im.width,sc=Math.min(1,300/Math.max(im.width,im.height)),w=Math.round(im.width*sc),h=Math.round(im.height*sc),c=document.createElement('canvas');c.width=rot?h:w;c.height=rot?w:h;{const x=c.getContext('2d');x.translate(c.width/2,c.height/2);if(rot)x.rotate(-Math.PI/2);x.drawImage(im,-w/2,-h/2,w,h)}const it=items.find(x=>x.id==id);it.img=c.toDataURL(f.type=='image/png'?'image/png':'image/jpeg',.85);it.tr=true;delete TC[id];makeT(it.img).then(t=>{TC[id]=t;all()})};im.src=r.result};r.readAsDataURL(f)}
+function makeT(src){return new Promise(res=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),p=d.data,r0=p[0],g0=p[1],b0=p[2];if(p[3]>0)for(let i=0;i<p.length;i+=4){const q=Math.hypot(p[i]-r0,p[i+1]-g0,p[i+2]-b0);if(q<45)p[i+3]=0;else if(q<90)p[i+3]=Math.round(p[i+3]*(q-45)/45)}x.putImageData(d,0,0);res(c.toDataURL('image/png'))};im.onerror=()=>res(src);im.src=src})}
+const K=['barcode','desc','price','brand'],L={barcode:'Barcode',desc:'Description',price:'Price',brand:'Brand'};
+const DEF=()=>({barcode:{pt:9,color:'#2b2b33',dx:0,dy:0},desc:{pt:11.5,color:'#2b2b33',dx:0,dy:0},price:{pt:19,color:'#d9363e',dx:0,dy:0},brand:{pt:17,color:'#2b2b33',dx:0,dy:0}});
+let items=[{id:1,desc:'Asahi Electric Blender\nBL-787',barcode:'108231',price:'2060',brand:'Asahi',checked:true,lock:{}}],S=DEF(),cur='desc',q='',nid=2;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmt(p){const n=parseFloat(String(p).replace(/[^0-9.\-]/g,''));return isNaN(n)?esc(p):'₱'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+const st=k=>{const s=S[k];return `font-size:${s.pt}pt;color:${s.color};transform:translate(${s.dx}mm,${s.dy}mm)`};
+const tag=it=>`<div class="tag"><div class="hd"><div class="logo"><b>HOME</b><b>IDEAS</b><i>Superstore</i></div></div>${brandEl(it)}<div class="f desc" style="${st('desc')}">${esc(it.desc)}</div><span class="f bc" style="${st('barcode')}">${esc(it.barcode)}</span><div class="pbox" style="border-color:${S.price.box||'#2b2b33'}"><span style="${st('price')}">${fmt(it.price)}</span></div></div>`;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1600)};
+function persist(){try{localStorage.setItem('tagapp',JSON.stringify({items,S,nid}));return true}catch(e){return false}}
+try{const d=JSON.parse(localStorage.getItem('tagapp')||'null');if(d&&d.items){items=d.items;S=Object.assign(DEF(),d.S);nid=d.nid||items.length+1}}catch(e){}
+
+const match=it=>!q||K.some(k=>String(it[k]).toLowerCase().includes(q));
+function renderList(){
+ const v=items.filter(match);
+ $('#cnt').textContent=`${items.filter(i=>i.checked).length} of ${items.length} checked`;
+ $('#list').innerHTML=v.map(it=>{const d=k=>it.lock[k]?'disabled':'',lk=k=>`<button data-lk="${k}" data-id="${it.id}">${it.lock[k]?'🔒':'🔓'}</button>`;
+  return `<div class="card ${it.checked?'':'off'}"><label class="row" style="margin:0 0 6px"><input type="checkbox" data-ck="${it.id}" style="width:22px;height:22px" ${it.checked?'checked':''}> <b>Print</b><button data-del="${it.id}" style="margin-left:auto">Delete</button></label>
+  <div class="fl" style="margin-bottom:6px"><textarea rows="2" data-id="${it.id}" data-k="desc" placeholder="Description (line 2 = model)" ${d('desc')}>${esc(it.desc)}</textarea>${lk('desc')}</div>
+  <div class="g">${['barcode','price','brand'].map(k=>`<div class="fl"><input data-id="${it.id}" data-k="${k}" placeholder="${L[k]}" value="${esc(it[k])}" ${d(k)}>${lk(k)}</div>`).join('')}</div>${imgRow(it)}</div>`}).join('')||'<div class="mu">No items.</div>';
+}
+function renderPrev(){
+ const sel=items.filter(i=>i.checked),pg=[];for(let i=0;i<sel.length;i+=21)pg.push(sel.slice(i,i+21));
+ $('#pages').innerHTML=pg.map(p=>`<div class="sheet">${p.map(tag).join('')}</div>`).join('');
+ $('#pgi').textContent=`${sel.length} tags · ${pg.length} page${pg.length==1?'':'s'} (A4, 3 × 7, 7 × 3.8 cm each)`;
+ const blank={desc:'Sample description\nMODEL',barcode:'000000',price:'0',brand:'Brand'};
+ $('#live').innerHTML=tag(sel[0]||items[0]||blank);fit();
+}
+function fit(){const w=innerWidth;document.querySelectorAll('.sheet').forEach(s=>{s.style.zoom=(w-16)/793.7});
+ const l=$('#live .tag');if(l){l.style.zoom=Math.min(2.6,(w-16)/264.6);l.style.margin='0 auto'}}
+addEventListener('resize',fit);
+function renderDs(){
+ $('#seg').innerHTML=K.map(k=>`<button data-sg="${k}" class="${k==cur?'on':''}" style="flex:1">${L[k]}</button>`).join('');
+ const s=S[cur];$('#pt').value=s.pt;$('#col').value=s.color;$('#boxrow').style.display=cur=='price'?'block':'none';$('#fontrow').style.display=cur=='brand'?'block':'none';$('#imgrow').style.display=cur=='brand'?'block':'none';{const b=S.brand;$('#imgon').checked=b.imgOn!==false;$('#iw').value=b.iw||'';$('#ih').value=b.ih||''}$('#bfont').innerHTML=FONTS.map((f,i)=>`<option value="${i}" style="font-family:'${f[0]}'">${i+1}. ${f[0]}${i==10?' (Catholic / Old English)':i==11?' (Digital)':''}</option>`).join('');$('#bfont').value=S.brand.font||0;$('#bcol').value=S.price.box||'#2b2b33';$('#pos').innerHTML=`X ${s.dx.toFixed(1)}<br>Y ${s.dy.toFixed(1)} mm`;
+}
+function all(){renderList();renderDs();renderPrev();persist()}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('show',p.id=='p-'+b.dataset.t));fit()});
+$('#q').oninput=e=>{q=e.target.value.toLowerCase();renderList()};
+$('#list').addEventListener('input',e=>{const t=e.target,it=items.find(i=>i.id==t.dataset.id);if(it&&t.dataset.k){it[t.dataset.k]=t.value;renderPrev();persist()}});
+$('#list').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.lk){const it=items.find(i=>i.id==t.dataset.id);it.lock[t.dataset.lk]=!it.lock[t.dataset.lk];renderList();persist()}
+ else if(t.dataset.del){items=items.filter(i=>i.id!=t.dataset.del);all()}
+ else if(t.dataset.up||t.dataset.cam)pick(t.dataset.up||t.dataset.cam,!!t.dataset.cam);
+ else if(t.dataset.rm){const it=items.find(i=>i.id==t.dataset.rm);it.img=null;delete TC[it.id];all()}});
+$('#list').addEventListener('change',async e=>{if(e.target.dataset.tr){const it=items.find(i=>i.id==e.target.dataset.tr);it.tr=e.target.checked;if(it.tr&&!TC[it.id])TC[it.id]=await makeT(it.img);renderList();renderPrev();persist();return}if(e.target.dataset.ck){items.find(i=>i.id==e.target.dataset.ck).checked=e.target.checked;renderList();renderPrev();persist()}});
+$('#all').onclick=()=>{items.filter(match).forEach(i=>i.checked=true);all()};
+$('#none').onclick=()=>{items.filter(match).forEach(i=>i.checked=false);all()};
+document.querySelectorAll('[data-la]').forEach(b=>b.onclick=()=>{const k=b.dataset.la,v=items.filter(match),on=!v.every(i=>i.lock[k]);v.forEach(i=>i.lock[k]=on);renderList();persist();toast(`${L[k]} ${on?'locked':'unlocked'} (shown items)`)});
+$('#add').onclick=()=>{items.unshift({id:nid++,desc:'',barcode:'',price:'',brand:'',checked:true,lock:{}});q='';$('#q').value='';all()};
+let armed=0;$('#clr').onclick=()=>{if(!armed){armed=1;$('#clr').textContent='Tap again to clear';setTimeout(()=>{armed=0;$('#clr').textContent='Clear all'},2500)}else{items=[];armed=0;$('#clr').textContent='Clear all';all()}};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const wb=XLSX.read(r.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+  const d=rows[0]&&String(rows[0][3]).trim();if(d&&isNaN(parseFloat(d.replace(/,/g,''))))rows.shift();
+  const s=x=>String(x==null?'':x).trim();
+  items=rows.filter(r=>s(r[0])||s(r[1])).map(r=>{const w=s(r[0]).split(/\s+/)[0]||'';return{id:nid++,desc:s(r[0]),barcode:s(r[1]),price:s(r[3]),brand:s(r[5])||(w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()),checked:true,lock:{}}});
+  all();toast(`Imported ${items.length} items`)}catch(err){toast('Could not read that file')}};
+ r.readAsArrayBuffer(f);e.target.value=''};
+$('#seg').onclick=e=>{const b=e.target.closest('[data-sg]');if(b){cur=b.dataset.sg;renderDs()}};
+const upd=()=>{renderDs();renderPrev();persist()};
+$('#pt').oninput=e=>{const v=parseFloat(e.target.value);if(v>0){S[cur].pt=v;renderPrev();persist()}};
+$('#pm').onclick=()=>{S[cur].pt=Math.max(3,Math.round((S[cur].pt-.5)*10)/10);upd()};
+$('#pp').onclick=()=>{S[cur].pt=Math.round((S[cur].pt+.5)*10)/10;upd()};
+$('#imgon').onchange=e=>{S.brand.imgOn=e.target.checked;upd()};
+$('#iw').oninput=e=>{const v=parseFloat(e.target.value);S.brand.iw=v>0?v:0;renderPrev();persist()};
+$('#ih').oninput=e=>{const v=parseFloat(e.target.value);S.brand.ih=v>0?v:0;renderPrev();persist()};
+$('#irs').onclick=()=>{S.brand.iw=0;S.brand.ih=0;upd()};
+$('#bfont').onchange=e=>{S.brand.font=+e.target.value;renderPrev();persist()};
+$('#bcol').oninput=e=>{S.price.box=e.target.value;renderPrev();persist()};
+$('#col').oninput=e=>{S[cur].color=e.target.value;renderPrev();persist()};
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.n.split(',').map(Number),s=S[cur];s.dx=Math.round((s.dx+x)*10)/10;s.dy=Math.round((s.dy+y)*10)/10;upd()});
+$('#rst').onclick=()=>{S[cur]=DEF()[cur];upd()};
+$('#save').onclick=()=>toast(persist()?'Saved':'Saving is not available here');
+all();
+items.forEach(it=>{if(it.img&&it.tr)makeT(it.img).then(t=>{TC[it.id]=t;renderPrev();renderList()})});
+</script></body></html>
